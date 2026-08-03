@@ -9,7 +9,7 @@ Gemini API for analysis.
 ## Setup (one-time)
 
 1. Get a free Gemini API key from https://aistudio.google.com/apikey
-2. Create a `.env` file in this directory (already done for you) containing:
+2. Create a `.env` file in this directory containing:
 
 ```
 GEMINI_API_KEY=your-key-here
