@@ -5,16 +5,17 @@ from datetime import datetime, date
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 BASE_DIR = Path(__file__).parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 from db import init_db, get_conn
-from analysis import analyze_audio
+from analysis import analyze_audio, refine_notes
 
 RECORDINGS_DIR = BASE_DIR / "recordings"
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -43,10 +44,10 @@ def _ext_for(content_type: str) -> str:
     return "webm"
 
 
-def _run_analysis(session_id: str, audio_path: str):
+def _run_analysis(session_id: str, audio_path: str, topic: str | None):
     conn = get_conn()
     try:
-        result = analyze_audio(audio_path)
+        result = analyze_audio(audio_path, topic=topic)
         conn.execute(
             """UPDATE sessions SET status='done', transcript=?, overall_score=?,
                scores_json=?, feedback=?, next_steps=? WHERE id=?""",
@@ -57,6 +58,7 @@ def _run_analysis(session_id: str, audio_path: str):
                     "scores": result.get("scores", {}),
                     "strengths": result.get("strengths", []),
                     "mistakes": result.get("mistakes", []),
+                    "topic_feedback": result.get("topic_feedback", ""),
                 }),
                 result.get("feedback", ""),
                 json.dumps(result.get("next_steps", [])),
@@ -78,6 +80,8 @@ async def create_session(
     background_tasks: BackgroundTasks,
     audio: UploadFile = File(...),
     video: UploadFile | None = File(None),
+    topic: str | None = Form(None),
+    tracker_day: int | None = Form(None),
 ):
     session_id = str(uuid.uuid4())
     today = date.today().isoformat()
@@ -96,17 +100,35 @@ async def create_session(
         with video_path.open("wb") as f:
             shutil.copyfileobj(video.file, f)
 
+    topic = topic.strip() if topic and topic.strip() else None
+
     conn = get_conn()
     conn.execute(
-        "INSERT INTO sessions (id, created_at, audio_path, video_path, status) VALUES (?, ?, ?, ?, 'pending')",
-        (session_id, datetime.now().isoformat(), str(audio_path), str(video_path) if video_path else None),
+        "INSERT INTO sessions (id, created_at, audio_path, video_path, status, topic, tracker_day) VALUES (?, ?, ?, ?, 'pending', ?, ?)",
+        (session_id, datetime.now().isoformat(), str(audio_path), str(video_path) if video_path else None, topic, tracker_day),
     )
     conn.commit()
     conn.close()
 
-    background_tasks.add_task(_run_analysis, session_id, str(audio_path))
+    background_tasks.add_task(_run_analysis, session_id, str(audio_path), topic)
 
     return {"id": session_id, "status": "pending"}
+
+
+class RefineNotesRequest(BaseModel):
+    topic: str | None = None
+    notes: str
+
+
+@app.post("/api/refine-notes")
+async def refine_notes_endpoint(body: RefineNotesRequest):
+    if not body.notes or not body.notes.strip():
+        raise HTTPException(400, "notes must not be empty")
+    try:
+        result = refine_notes(body.topic, body.notes.strip())
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    return result
 
 
 @app.get("/api/sessions")

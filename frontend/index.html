@@ -12,6 +12,7 @@
       <h1>🎙️ Speak Coach</h1>
       <div class="tabs">
         <button class="tab-btn active" data-tab="record">Record</button>
+        <button class="tab-btn" data-tab="tracker">Daily Tracker</button>
         <button class="tab-btn" data-tab="history">History</button>
         <button class="tab-btn" data-tab="progress">Progress</button>
       </div>
@@ -20,6 +21,19 @@
     <main>
       <section id="tab-record" class="tab-panel active">
         <div class="record-card">
+          <div class="topic-picker">
+            <div class="topic-picker-label">Topic (optional)</div>
+            <select id="topic-select" class="topic-select">
+              <option value="">No topic — freeform practice</option>
+              <option value="__custom__">Custom topic...</option>
+            </select>
+            <input type="text" id="topic-custom" class="topic-custom hidden" placeholder="Type your own topic..." />
+            <div id="topic-current" class="topic-current hidden"></div>
+          </div>
+          <div id="notes-preview" class="notes-preview hidden">
+            <div class="notes-preview-label">Your prep notes</div>
+            <div id="notes-preview-text" class="notes-preview-text"></div>
+          </div>
           <video id="camera-preview" class="camera-preview hidden" autoplay playsinline muted></video>
           <div id="timer" class="timer">00:00</div>
           <button id="mic-btn" class="mic-btn" aria-label="Start recording">
@@ -33,6 +47,10 @@
         <div id="result-card" class="result-card hidden"></div>
       </section>
 
+      <section id="tab-tracker" class="tab-panel">
+        <div id="tracker-view"></div>
+      </section>
+
       <section id="tab-history" class="tab-panel">
         <div id="history-list" class="history-list"></div>
       </section>
@@ -41,6 +59,23 @@
         <div id="progress-view" class="progress-view"></div>
       </section>
     </main>
+  </div>
+
+  <div id="breathing-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-timer" id="breathing-timer">60</div>
+      <div class="breath-modal-diagram">
+        <div class="breath-modal-circle" id="breathing-circle">
+          <span id="breathing-phase-count">4</span>
+        </div>
+      </div>
+      <div class="breath-modal-label" id="breathing-phase-label">Get ready...</div>
+      <div class="modal-actions">
+        <button class="modal-btn secondary" id="breathing-stop-btn">Stop</button>
+        <button class="modal-btn primary hidden" id="breathing-restart-btn">Restart</button>
+        <button class="modal-btn secondary hidden" id="breathing-close-btn">Close</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>

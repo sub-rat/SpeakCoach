@@ -25,8 +25,15 @@ def init_db():
             scores_json TEXT,
             feedback TEXT,
             next_steps TEXT,
-            error TEXT
+            error TEXT,
+            topic TEXT,
+            tracker_day INTEGER
         )
     """)
+    existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)")}
+    if "topic" not in existing_cols:
+        conn.execute("ALTER TABLE sessions ADD COLUMN topic TEXT")
+    if "tracker_day" not in existing_cols:
+        conn.execute("ALTER TABLE sessions ADD COLUMN tracker_day INTEGER")
     conn.commit()
     conn.close()
